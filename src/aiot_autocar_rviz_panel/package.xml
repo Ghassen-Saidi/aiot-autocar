@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>aiot_autocar_rviz_panel</name>
+  <version>0.1.0</version>
+  <description>RViz control and Nav2 goal panel for AIoT AutoCar Prime.</description>
+  <maintainer email="maintainer@example.com">AIoT AutoCar contributors</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rviz_common</depend>
+  <depend>pluginlib</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_action</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav2_msgs</depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>
