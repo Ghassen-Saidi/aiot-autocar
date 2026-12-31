@@ -1,3 +1,89 @@
-# AIoT AutoCar
+# AIoT AutoCar Prime
 
-Project contents are being published.
+ROS 2 Humble simulation workspace for the AIoT AutoCar Prime engineering model, using Gazebo Fortress. The selected project snapshot is `codex/to-be-continued` at `a5370dc263273894576b4137005d82d4dd853873`.
+
+## Packages
+
+| Package | Purpose |
+|---|---|
+| `aiot_autocar_prime_sim` | Vehicle model, sensors, controllers, and basic simulator launch. |
+| `aiot_autocar_prime_sim_v3_map` | Gazebo simulation with online SLAM Toolbox mapping. |
+| `aiot_autocar_prime_sim_v3_nav` | Gazebo simulation, saved-map localization, and Ackermann-aware Nav2. |
+
+The model is an engineering approximation, not official CAD. Some dimensions and sensor placements are estimates; see each package README for model details.
+
+## Requirements
+
+- Ubuntu 22.04, ROS 2 Humble, Gazebo Fortress (Ignition Gazebo 6)
+- Fortress ROS integration: `ros-humble-ros-gz`, `ros-humble-gz-ros2-control`
+- Package dependencies listed in each `package.xml` (including Nav2, SLAM Toolbox, controllers, Xacro and RViz)
+
+Do not mix the Fortress packages with the separate Harmonic setup. Install the Fortress integration with:
+
+```bash
+sudo apt update
+sudo apt install ros-humble-ros-gz ros-humble-gz-ros2-control
+```
+
+## Build
+
+From this repository root:
+
+```bash
+source /opt/ros/humble/setup.bash
+rosdep install --from-paths src --ignore-src -r -y
+colcon build --symlink-install
+source install/setup.bash
+```
+
+Source both setup files in every new terminal before using ROS commands.
+
+## Run navigation
+
+Run the preflight checks, build, start Gazebo/Nav2/RViz, and monitor runtime diagnostics:
+
+```bash
+bash scripts/simulation_diagnostics/test_fortress_humble.sh preflight
+bash scripts/simulation_diagnostics/test_fortress_humble.sh session nav map:="$PWD/maps/prime_map.yaml"
+```
+
+In RViz, set Fixed Frame to `map` if needed, then use **2D Goal Pose** to send a goal. Press Ctrl+C once in the launch terminal to stop the session. Only run one simulator session at a time.
+
+## Run SLAM mapping
+
+```bash
+bash scripts/simulation_diagnostics/test_fortress_humble.sh session mapping
+```
+
+Drive the robot to build a map, then save it from a sourced terminal:
+
+```bash
+mkdir -p "$HOME/maps"
+ros2 run nav2_map_server map_saver_cli -f "$HOME/maps/prime_map" --ros-args -p use_sim_time:=true
+```
+
+This produces `prime_map.yaml` and `prime_map.pgm`. Keep them together; the YAML references the image.
+
+## Diagnostics
+
+`scripts/simulation_diagnostics/test_fortress_humble.sh preflight` checks ROS and simulator packages, Xacro expansion, URDF/SDF validity, and source wiring. A `session` also builds, launches, and runs the live monitor. Reports and launch logs are written under `logs/sim_diagnostics/`. A passing build or preflight does not prove successful navigation; test a repeatable Nav2 goal on the target machine.
+
+To check simulator installation:
+
+```bash
+source /opt/ros/humble/setup.bash
+bash scripts/simulation_diagnostics/detect_simulator.sh
+```
+
+## Project documentation
+
+- [Fortress install and diagnostic workflow](SIMULATION_TESTING.md)
+- [Navigation and logging guide](AUTOCAR_NAVIGATION_GUIDE.md)
+- [Core vehicle model](src/aiot_autocar_prime_sim/README.md)
+- [SLAM mapping package](src/aiot_autocar_prime_sim_v3_map/README.md)
+- [Nav2 package](src/aiot_autocar_prime_sim_v3_nav/README.md)
+- [Current planner investigation checkpoint](TO_BE_CONTINUED.md)
+
+## Current known limitation
+
+The selected checkpoint records unresolved Nav2 path-planning and TF timing issues. It is a buildable Fortress snapshot, but end-to-end navigation completion is not yet established. See `TO_BE_CONTINUED.md` before interpreting it as a validated working release.
