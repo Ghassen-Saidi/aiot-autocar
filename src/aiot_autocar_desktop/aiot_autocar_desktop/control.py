@@ -119,6 +119,7 @@ class ControlWindow(QMainWindow):
         self.canvas.goal_selected.connect(self.map_goal)
         self.status = QLabel("Waiting for map and Nav2…")
         self.status.setStyleSheet("color:#c7d0dc;padding:6px")
+        self.goal_x = 2.0; self.goal_y = -2.0
         controls = self.build_controls()
         body = QWidget(); layout = QGridLayout(body)
         layout.addWidget(self.canvas, 0, 0, 1, 1); layout.addWidget(controls, 0, 1)
@@ -129,7 +130,6 @@ class ControlWindow(QMainWindow):
         self.timer = QTimer(self); self.timer.timeout.connect(self.spin_ros); self.timer.start(15)
         self.drive_timer = QTimer(self); self.drive_timer.timeout.connect(self.publish_drive); self.drive_timer.start(100)
         self.linear = 0.0; self.angular = 0.0
-        self.goal_x = 2.0; self.goal_y = -2.0
 
     def build_controls(self):
         panel = QWidget(); box = QVBoxLayout(panel)
@@ -197,7 +197,9 @@ class ControlWindow(QMainWindow):
         rclpy.spin_once(self.node, timeout_sec=0)
 
     def closeEvent(self, event):
-        self.set_drive(0, 0); super().closeEvent(event)
+        self.timer.stop(); self.drive_timer.stop()
+        self.set_drive(0, 0)
+        super().closeEvent(event)
 
 
 def main():
