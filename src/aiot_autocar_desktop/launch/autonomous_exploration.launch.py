@@ -78,7 +78,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('world', default_value=os.path.join(pkg_share, 'worlds', 'prime_mapping_maze.world')),
-        DeclareLaunchArgument('gui', default_value='true'),
+        DeclareLaunchArgument('gui', default_value='false', description='Open the optional Gazebo GUI; the desktop map is always available.'),
         DeclareLaunchArgument('spawn_x', default_value='2.0'),
         DeclareLaunchArgument('spawn_y', default_value='-2.0'),
         DeclareLaunchArgument('spawn_yaw', default_value='0.0'),
