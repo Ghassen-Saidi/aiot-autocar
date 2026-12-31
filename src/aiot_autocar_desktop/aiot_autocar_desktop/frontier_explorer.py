@@ -3,6 +3,7 @@
 import math
 import time
 
+import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseStamped
 from nav2_msgs.action import ComputePathToPose, NavigateToPose
@@ -40,6 +41,7 @@ class FrontierExplorer(Node):
         self.margin = float(self.get_parameter('boundary_margin').value)
 
         self.grid = None
+        self.grid_values = None
         self.active = False
         self.stopped = False
         self.busy_planning = False
@@ -60,6 +62,9 @@ class FrontierExplorer(Node):
 
     def on_map(self, msg):
         self.grid = msg
+        self.grid_values = np.asarray(msg.data, dtype=np.int16).reshape(
+            (msg.info.height, msg.info.width)
+        )
 
     def stop_exploration(self, _request, response):
         self.stopped = True
@@ -122,38 +127,61 @@ class FrontierExplorer(Node):
         w, h, res = info.width, info.height, info.resolution
         if w < 3 or h < 3 or res <= 0:
             return None
-        data = self.grid.data
+        data = self.grid_values
+        if data is None:
+            return None
         now = time.monotonic()
         self.blacklist = {key: expiry for key, expiry in self.blacklist.items() if expiry > now}
         buckets = {}
         bucket_size = 0.6
         ox, oy = info.origin.position.x, info.origin.position.y
+        if self.shape == 'circle':
+            extent_x = extent_y = self.radius
+        else:
+            c, s = abs(math.cos(self.region_yaw)), abs(math.sin(self.region_yaw))
+            extent_x = c * self.width / 2.0 + s * self.length / 2.0
+            extent_y = s * self.width / 2.0 + c * self.length / 2.0
+        first_col = max(1, int((self.cx - extent_x - ox) / res))
+        last_col = min(w - 1, int(math.ceil((self.cx + extent_x - ox) / res)))
+        first_row = max(1, int((self.cy - extent_y - oy) / res))
+        last_row = min(h - 1, int(math.ceil((self.cy + extent_y - oy) / res)))
+        rows = np.arange(first_row, last_row, 2)
+        cols = np.arange(first_col, last_col, 2)
+        if rows.size == 0 or cols.size == 0:
+            return None
 
-        for row in range(1, h - 1, 2):
-            for col in range(1, w - 1, 2):
-                index = row * w + col
-                if not 0 <= data[index] <= 25:
-                    continue
-                unknown_neighbor = False
-                for dr in (-1, 0, 1):
-                    for dc in (-1, 0, 1):
-                        if data[(row + dr) * w + col + dc] < 0:
-                            unknown_neighbor = True
-                            break
-                    if unknown_neighbor:
-                        break
-                if not unknown_neighbor:
-                    continue
-                x, y = ox + (col + 0.5) * res, oy + (row + 0.5) * res
-                if not self.inside_region(x, y, self.margin):
-                    continue
-                key = self.key(x, y)
-                if key in self.blacklist:
-                    continue
-                bucket = (math.floor(x / bucket_size), math.floor(y / bucket_size))
-                if bucket not in buckets or math.hypot(x - robot_x, y - robot_y) < math.hypot(
-                        buckets[bucket][0] - robot_x, buckets[bucket][1] - robot_y):
-                    buckets[bucket] = (x, y)
+        # Frontier detection is vectorized so a large SLAM grid does not spend
+        # the Python interpreter walking every cell and each of its neighbors.
+        unknown = data < 0
+        unknown_neighbor = np.zeros((h, w), dtype=bool)
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                if dr or dc:
+                    unknown_neighbor |= np.roll(unknown, (dr, dc), axis=(0, 1))
+        sampled = data[np.ix_(rows, cols)]
+        frontier_mask = (sampled >= 0) & (sampled <= 25) & unknown_neighbor[np.ix_(rows, cols)]
+        rr, cc = np.nonzero(frontier_mask)
+        if rr.size == 0:
+            return None
+        map_rows, map_cols = rows[rr], cols[cc]
+        xs = ox + (map_cols + 0.5) * res
+        ys = oy + (map_rows + 0.5) * res
+        dx, dy = xs - self.cx, ys - self.cy
+        c, s = math.cos(self.region_yaw), math.sin(self.region_yaw)
+        local_x, local_y = c * dx + s * dy, -s * dx + c * dy
+        if self.shape == 'circle':
+            inside = local_x * local_x + local_y * local_y <= (self.radius - self.margin) ** 2
+        else:
+            inside = ((np.abs(local_x) <= self.width / 2.0 - self.margin) &
+                      (np.abs(local_y) <= self.length / 2.0 - self.margin))
+        for x, y in zip(xs[inside], ys[inside]):
+            x, y = float(x), float(y)
+            if self.key(x, y) in self.blacklist:
+                continue
+            bucket = (math.floor(x / bucket_size), math.floor(y / bucket_size))
+            if bucket not in buckets or math.hypot(x - robot_x, y - robot_y) < math.hypot(
+                    buckets[bucket][0] - robot_x, buckets[bucket][1] - robot_y):
+                buckets[bucket] = (x, y)
 
         candidates = sorted(buckets.values(), key=lambda p: math.hypot(p[0] - robot_x, p[1] - robot_y))
         # Stay a little back from mapped obstacles; Nav2 also checks the
@@ -166,7 +194,7 @@ class FrontierExplorer(Node):
             for dr in range(-clearance, clearance + 1):
                 for dc in range(-clearance, clearance + 1):
                     rr, cc = row + dr, col + dc
-                    if 0 <= rr < h and 0 <= cc < w and data[rr * w + cc] > 50:
+                    if 0 <= rr < h and 0 <= cc < w and data[rr, cc] > 50:
                         safe = False
                         break
                 if not safe:
