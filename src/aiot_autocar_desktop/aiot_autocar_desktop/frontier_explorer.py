@@ -8,6 +8,7 @@ from geometry_msgs.msg import PoseStamped
 from nav2_msgs.action import ComputePathToPose, NavigateToPose
 from nav_msgs.msg import OccupancyGrid
 from rclpy.action import ActionClient
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
@@ -90,7 +91,7 @@ class FrontierExplorer(Node):
         return t.x, t.y, yaw
 
     def explore_tick(self):
-        if self.stopped or self.active or self.busy_planning or self.grid is None:
+        if self.stopped or self.grid is None:
             return
         pose = self.robot_pose()
         if pose is None:
@@ -98,6 +99,10 @@ class FrontierExplorer(Node):
         if not self.inside_region(pose[0], pose[1], self.margin):
             self.get_logger().error('Robot is outside the configured region; stopping exploration.')
             self.stopped = True
+            if self.active:
+                self.nav_client.cancel_all_goals_async()
+            return
+        if self.active or self.busy_planning:
             return
         if not self.path_client.server_is_ready() or not self.nav_client.server_is_ready():
             return
@@ -238,6 +243,11 @@ class FrontierExplorer(Node):
             self.blacklist[self.current_goal_key] = time.monotonic() + 10.0
             self.get_logger().warning(f'Navigation goal failed to send: {exc}')
             return
+        if self.stopped:
+            self.active = False
+            if handle.accepted:
+                handle.cancel_goal_async()
+            return
         if not handle.accepted:
             self.active = False
             self.blacklist[self.current_goal_key] = time.monotonic() + 10.0
@@ -260,6 +270,8 @@ def main():
     node = FrontierExplorer()
     try:
         rclpy.spin(node)
+    except ExternalShutdownException:
+        pass
     finally:
         node.destroy_node()
         rclpy.shutdown()
