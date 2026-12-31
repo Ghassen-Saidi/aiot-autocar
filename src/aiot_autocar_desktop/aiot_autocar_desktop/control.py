@@ -10,12 +10,12 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 from rclpy.time import Time
 from tf2_ros import Buffer, TransformException, TransformListener
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QPainter, QPen, QPolygonF
+from PyQt5.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import (
     QApplication, QDoubleSpinBox, QGridLayout, QGroupBox, QLabel, QMainWindow,
     QPushButton, QVBoxLayout, QWidget,
 )
-from PyQt5.QtCore import QPointF
+from PyQt5.QtCore import QPointF, QRectF
 
 
 class MapCanvas(QWidget):
@@ -25,11 +25,26 @@ class MapCanvas(QWidget):
         super().__init__()
         self.setMinimumSize(520, 420)
         self.grid = None
+        self.map_image = None
         self.robot = None
         self.goal = None
 
     def set_map(self, msg):
         self.grid = msg
+        width, height = msg.info.width, msg.info.height
+        image = QImage(width, height, QImage.Format_RGB32)
+        for row in range(height):
+            for col in range(width):
+                value = msg.data[row * width + col]
+                if value < 0:
+                    color = QColor("#77808a")
+                else:
+                    gray = 255 - round(2.55 * value)
+                    color = QColor(gray, gray, gray)
+                # OccupancyGrid rows count upward from the map origin, while
+                # image rows count downward from the top edge.
+                image.setPixelColor(col, height - row - 1, color)
+        self.map_image = image
         self.update()
 
     def set_robot(self, x, y, yaw):
@@ -50,19 +65,7 @@ class MapCanvas(QWidget):
         scale = min((self.width() - 24) / w, (self.height() - 24) / h)
         rw, rh = w * scale, h * scale
         left, top = (self.width() - rw) / 2, (self.height() - rh) / 2
-        painter.fillRect(int(left), int(top), int(rw), int(rh), QColor("#777"))
-        cells = self.grid.data
-        for row in range(h):
-            start = row * w
-            for col in range(w):
-                value = cells[start + col]
-                if value < 0:
-                    color = QColor("#77808a")
-                else:
-                    gray = 255 - round(2.55 * value)
-                    color = QColor(gray, gray, gray)
-                painter.fillRect(int(left + col * scale), int(top + row * scale),
-                                 max(1, math.ceil(scale)), max(1, math.ceil(scale)), color)
+        painter.drawImage(QRectF(left, top, rw, rh), self.map_image)
         ox, oy, res = info.origin.position.x, info.origin.position.y, info.resolution
 
         def screen(x, y):
