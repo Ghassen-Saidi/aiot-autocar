@@ -9,6 +9,7 @@ from rclpy.action import ActionClient
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 from rclpy.time import Time
 from tf2_ros import Buffer, TransformException, TransformListener
+from std_srvs.srv import Trigger
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import (
@@ -113,9 +114,10 @@ class MapCanvas(QWidget):
 
 
 class ControlWindow(QMainWindow):
-    def __init__(self, node):
+    def __init__(self, node, exploration=False):
         super().__init__()
         self.node = node
+        self.exploration = exploration
         self.setWindowTitle("AIoT AutoCar | Map & Navigation")
         self.resize(1040, 690)
         self.publisher = node.create_publisher(Twist, "/cmd_vel", 10)
@@ -155,6 +157,10 @@ class ControlWindow(QMainWindow):
             btn.pressed.connect(lambda v=val: self.set_drive(*v)); btn.released.connect(lambda: self.set_drive(0, 0))
         stop.clicked.connect(self.cancel_and_stop)
         box.addWidget(drive_group)
+        if self.exploration:
+            explore_stop = QPushButton("Stop autonomous exploration")
+            explore_stop.clicked.connect(self.stop_exploration)
+            box.addWidget(explore_stop)
         goal_group = QGroupBox("Navigation goal (map frame)"); goal_grid = QGridLayout(goal_group)
         self.xbox = self.spin(-20, 20, self.goal_x); self.ybox = self.spin(-20, 20, self.goal_y)
         self.yawbox = self.spin(-180, 180, 0)
@@ -181,6 +187,20 @@ class ControlWindow(QMainWindow):
 
     def cancel_and_stop(self):
         self.set_drive(0, 0); self.action.async_cancel_all_goals(); self.status.setText("Stop sent; cancel requested")
+
+    def stop_exploration(self):
+        client = self.node.create_client(Trigger, "/explorer/stop")
+        if not client.service_is_ready():
+            self.status.setText("Explorer is not ready yet; try again shortly")
+            return
+        future = client.call_async(Trigger.Request())
+        future.add_done_callback(self.on_exploration_stopped)
+
+    def on_exploration_stopped(self, future):
+        try:
+            self.status.setText(future.result().message)
+        except Exception as exc:
+            self.status.setText(f"Could not stop exploration: {exc}")
 
     def on_map(self, msg):
         self.canvas.set_map(msg); self.status.setText("Map received — click a location or enter a goal")
