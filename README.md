@@ -55,13 +55,13 @@ In RViz, set Fixed Frame to `map` if needed, then use **2D Goal Pose** to send a
 
 The navigation RViz configuration includes the **AutoCar Controls** panel. It provides hold-to-drive forward/reverse/turn buttons, a stop-and-cancel control, and numeric Nav2 goal fields. The existing RViz map and 2D Goal tool remain available.
 
-For a separate desktop map interface, start the simulation in one terminal, then in another sourced terminal run:
+To start Gazebo, Nav2, and the separate desktop map interface together without opening RViz, run:
 
 ```bash
-ros2 run aiot_autocar_desktop control
+ros2 launch aiot_autocar_desktop desktop_navigation.launch.py
 ```
 
-The desktop app displays `/map` and AMCL pose, accepts a goal by clicking the map or entering coordinates, and provides manual drive buttons. Manual drive requests cancel an active Nav2 goal. Both interfaces publish manual Twist commands through the existing `/cmd_vel` relay.
+This command starts Gazebo Fortress, Nav2, and the desktop app; it does not start RViz. The app displays `/map` and AMCL pose, accepts a goal by clicking the map or entering coordinates, and provides manual drive buttons. Manual drive requests cancel an active Nav2 goal. Both interfaces publish manual Twist commands through the existing `/cmd_vel` relay. To run only the app against an already running simulation, use `ros2 run aiot_autocar_desktop control`.
 
 ## Run SLAM mapping
 
