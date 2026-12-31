@@ -10,8 +10,8 @@ import rclpy
 from PyQt5.QtCore import Qt, QPointF, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import (
-    QApplication, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
-    QLabel, QMainWindow, QMessageBox, QPushButton, QVBoxLayout, QWidget,
+    QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox,
+    QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
 from std_srvs.srv import Trigger
 
@@ -127,6 +127,8 @@ class ExploreSetup(QMainWindow):
         self.start_x = self.spin(-50, 50, 2.0)
         self.start_y = self.spin(-50, 50, -2.0)
         self.start_yaw = self.spin(-180.0, 180.0, 0.0)
+        self.show_gazebo = QCheckBox('Open Gazebo window (uses more CPU)')
+        self.show_gazebo.setChecked(False)
         self.preview = RegionPreview()
         self.preview.point_selected.connect(self.set_clicked_point)
 
@@ -149,6 +151,7 @@ class ExploreSetup(QMainWindow):
         start_form.addRow('Start Y', self.start_y)
         start_form.addRow('Robot heading (°)', self.start_yaw)
         start_form.addRow(QLabel('Or click inside the blue region to place it.'))
+        start_form.addRow(self.show_gazebo)
 
         self.message = QLabel()
         self.message.setWordWrap(True)
@@ -226,6 +229,7 @@ class ExploreSetup(QMainWindow):
             'ros2', 'launch', 'aiot_autocar_desktop', 'autonomous_exploration.launch.py',
             f'spawn_x:={sx:.3f}', f'spawn_y:={sy:.3f}',
             f'spawn_yaw:={yaw:.5f}', f'region_shape:={self.shape.currentData()}',
+            f'gui:={str(self.show_gazebo.isChecked()).lower()}',
             f'region_center_x:={center_x_map:.3f}', f'region_center_y:={center_y_map:.3f}',
             f'region_yaw:={region_yaw_map:.5f}', f'radius:={self.radius.value():.3f}',
             f'width:={self.width_m.value():.3f}', f'length:={self.length_m.value():.3f}',
