@@ -78,12 +78,10 @@ bash scripts/simulation_diagnostics/detect_simulator.sh
 ## Project documentation
 
 - [Fortress install and diagnostic workflow](SIMULATION_TESTING.md)
-- [Navigation and logging guide](AUTOCAR_NAVIGATION_GUIDE.md)
 - [Core vehicle model](src/aiot_autocar_prime_sim/README.md)
 - [SLAM mapping package](src/aiot_autocar_prime_sim_v3_map/README.md)
 - [Nav2 package](src/aiot_autocar_prime_sim_v3_nav/README.md)
-- [Current planner investigation checkpoint](TO_BE_CONTINUED.md)
 
 ## Current known limitation
 
-The selected checkpoint records unresolved Nav2 path-planning and TF timing issues. It is a buildable Fortress snapshot, but end-to-end navigation completion is not yet established. See `TO_BE_CONTINUED.md` before interpreting it as a validated working release.
+Nav2 path planning and TF timing still need end-to-end validation. The workspace builds and passes preflight, but a successful repeatable navigation goal has not yet been established. Review the Nav2 package guide and diagnostic reports when investigating runtime failures.
