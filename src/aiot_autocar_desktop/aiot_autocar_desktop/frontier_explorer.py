@@ -55,6 +55,7 @@ class FrontierExplorer(Node):
         self.path_client = ActionClient(self, ComputePathToPose, '/compute_path_to_pose')
         self.nav_client = ActionClient(self, NavigateToPose, '/navigate_to_pose')
         self.create_service(Trigger, '/explorer/stop', self.stop_exploration)
+        self.create_service(Trigger, '/explorer/resume', self.resume_exploration)
         self.create_timer(1.0, self.explore_tick)
         self.get_logger().info(
             f'Frontier exploration enabled in {self.shape}: center=({self.cx:.2f}, {self.cy:.2f})'
@@ -72,6 +73,13 @@ class FrontierExplorer(Node):
             self.nav_client.cancel_all_goals_async()
         response.success = True
         response.message = 'Exploration stopped; simulation remains active.'
+        self.get_logger().info(response.message)
+        return response
+
+    def resume_exploration(self, _request, response):
+        self.stopped = False
+        response.success = True
+        response.message = 'Exploration resumed.'
         self.get_logger().info(response.message)
         return response
 

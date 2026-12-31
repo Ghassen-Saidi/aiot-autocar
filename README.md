@@ -61,7 +61,7 @@ To start Gazebo, Nav2, and the separate desktop map interface together without o
 ros2 launch aiot_autocar_desktop desktop_navigation.launch.py
 ```
 
-This command starts Gazebo Fortress, Nav2, and the desktop app; it does not start RViz. The app displays `/map` and AMCL pose, accepts a goal by clicking the map or entering coordinates, and provides manual drive buttons. Manual drive requests cancel an active Nav2 goal. Both interfaces publish manual Twist commands through the existing `/cmd_vel` relay. To run only the app against an already running simulation, use `ros2 run aiot_autocar_desktop control`.
+This command starts Gazebo Fortress, Nav2, and the desktop app; it does not start RViz. The app displays `/map` and robot pose, accepts navigation goals by click-dragging on the map (position and heading), or by entering coordinates, and provides manual drive buttons. The **Export map (PNG + YAML)** button saves the current map image and its YAML metadata through Nav2 map saver. Manual drive requests cancel an active Nav2 goal. Both interfaces publish manual Twist commands through the existing `/cmd_vel` relay. To run only the app against an already running simulation, use `ros2 run aiot_autocar_desktop control`.
 
 ### Autonomous bounded exploration
 
@@ -76,7 +76,7 @@ source install/setup.bash
 ros2 run aiot_autocar_desktop explore
 ```
 
-In the setup window, choose **Circle** or **Rectangle**, enter the geometric dimensions, choose the region center, and click inside the blue region to place the robot. Click **Start autonomous exploration**. The explorer selects reachable frontiers from the live SLAM map, asks Nav2 to plan to each frontier, and skips a goal when the planned path crosses outside the selected boundary. Use **Stop autonomous exploration** to stop exploration while leaving the simulation running. Closing the desktop app stops the simulation it started.
+In the setup window, choose **Circle** or **Rectangle**, enter the geometric dimensions, choose the region center, and click inside the blue region to place the robot. Click **Start autonomous exploration**. The explorer selects reachable frontiers from the live SLAM map, asks Nav2 to plan to each frontier, and skips a goal when the planned path crosses outside the selected boundary. Use **Switch to navigation mode** to pause frontier exploration and enable map click-drag goals; click-drag from the goal position toward the desired robot heading, as with RViz’s 2D Goal Pose tool. The selected pose is sent to Nav2. Choose **Resume exploration** to return to frontier exploration. The **Export map (PNG + YAML)** button exports the live SLAM map at any time. Closing the desktop app stops the simulation it started.
 
 The explorer uses Nav2's obstacle and footprint costmaps; simulator validation is still needed before relying on the region boundary behavior in a live run.
 

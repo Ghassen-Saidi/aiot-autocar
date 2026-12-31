@@ -10,17 +10,17 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 from rclpy.time import Time
 from tf2_ros import Buffer, TransformException, TransformListener
 from std_srvs.srv import Trigger
-from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import Qt, QTimer, QProcess, pyqtSignal
 from PyQt5.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import (
-    QApplication, QDoubleSpinBox, QGridLayout, QGroupBox, QLabel, QMainWindow,
-    QPushButton, QVBoxLayout, QWidget,
+    QApplication, QDoubleSpinBox, QFileDialog, QGridLayout, QGroupBox, QLabel,
+    QMainWindow, QPushButton, QVBoxLayout, QWidget,
 )
 from PyQt5.QtCore import QPointF, QRectF
 
 
 class MapCanvas(QWidget):
-    goal_selected = pyqtSignal(float, float)
+    goal_selected = pyqtSignal(float, float, float)
 
     def __init__(self):
         super().__init__()
@@ -29,6 +29,10 @@ class MapCanvas(QWidget):
         self.map_image = None
         self.robot = None
         self.goal = None
+        self.goal_yaw = 0.0
+        self.navigation_enabled = True
+        self.drag_start = None
+        self.preview_goal = None
 
     def set_map(self, msg):
         self.grid = msg
@@ -90,27 +94,61 @@ class MapCanvas(QWidget):
         if self.goal:
             p = screen(*self.goal)
             painter.setPen(QPen(QColor("#ffb020"), 3)); painter.drawEllipse(p, 7, 7)
-            painter.drawLine(QPointF(p.x() - 10, p.y()), QPointF(p.x() + 10, p.y()))
-            painter.drawLine(QPointF(p.x(), p.y() - 10), QPointF(p.x(), p.y() + 10))
+            tip = QPointF(p.x() + 24 * math.cos(self.goal_yaw), p.y() - 24 * math.sin(self.goal_yaw))
+            painter.drawLine(p, tip)
+        if self.preview_goal:
+            p, yaw = self.preview_goal
+            p = QPointF(p.x(), p.y())
+            tip = QPointF(p.x() + 24 * math.cos(yaw), p.y() - 24 * math.sin(yaw))
+            painter.setPen(QPen(QColor("#ffb020"), 3, Qt.DashLine)); painter.drawLine(p, tip); painter.drawEllipse(p, 7, 7)
         painter.setPen(QColor("#d6dde7"))
-        painter.drawText(12, 22, "Click map to set a navigation goal")
+        hint = "Click-drag on map to set goal position and heading" if self.navigation_enabled else "Exploration mode: map goals are disabled"
+        painter.drawText(12, 22, hint)
 
     def mousePressEvent(self, event):
-        if self.grid is None:
+        if self.grid is None or not self.navigation_enabled or event.button() != Qt.LeftButton:
             return
+        world = self.world_at(event.x(), event.y())
+        if world is None:
+            return
+        self.drag_start = (event.x(), event.y(), world[0], world[1])
+        self.preview_goal = (QPointF(event.x(), event.y()), self.goal_yaw)
+
+    def mouseMoveEvent(self, event):
+        if self.drag_start is None:
+            return
+        dx, dy = event.x() - self.drag_start[0], self.drag_start[1] - event.y()
+        if math.hypot(dx, dy) > 5:
+            yaw = math.atan2(dy, dx)
+            self.preview_goal = (QPointF(self.drag_start[0], self.drag_start[1]), yaw)
+        self.update()
+
+    def mouseReleaseEvent(self, event):
+        if self.drag_start is None:
+            return
+        start_x, start_y, x, y = self.drag_start
+        dx, dy = event.x() - start_x, start_y - event.y()
+        yaw = math.atan2(dy, dx) if math.hypot(dx, dy) > 5 else self.goal_yaw
+        if math.hypot(dx, dy) <= 5 and self.robot:
+            yaw = self.robot[2]
+        self.drag_start = None
+        self.preview_goal = None
+        self.goal, self.goal_yaw = (x, y), yaw
+        self.goal_selected.emit(x, y, yaw)
+        self.update()
+
+    def world_at(self, sx, sy):
         info = self.grid.info
         w, h = info.width, info.height
+        if not w or not h or info.resolution <= 0:
+            return None
         scale = min((self.width() - 24) / w, (self.height() - 24) / h)
         left, top = (self.width() - w * scale) / 2, (self.height() - h * scale) / 2
-        px, py = event.x() - left, event.y() - top
+        px, py = sx - left, sy - top
         if px < 0 or py < 0 or px >= w * scale or py >= h * scale:
-            return
-        # This viewer assumes the saved map origin has zero yaw, as in the bundled map.
-        x = info.origin.position.x + px / scale * info.resolution
-        y = info.origin.position.y + (h - py / scale) * info.resolution
-        self.goal = (x, y)
-        self.goal_selected.emit(x, y)
-        self.update()
+            return None
+        return (info.origin.position.x + px / scale * info.resolution,
+                info.origin.position.y + (h - py / scale) * info.resolution)
 
 
 class ControlWindow(QMainWindow):
@@ -118,6 +156,7 @@ class ControlWindow(QMainWindow):
         super().__init__()
         self.node = node
         self.exploration = exploration
+        self.mode = "exploration" if exploration else "navigation"
         self.setWindowTitle("AIoT AutoCar | Map & Navigation")
         self.resize(1040, 690)
         self.publisher = node.create_publisher(Twist, "/cmd_vel", 10)
@@ -130,7 +169,10 @@ class ControlWindow(QMainWindow):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, node, spin_thread=False)
         self.canvas = MapCanvas()
+        self.canvas.navigation_enabled = not exploration
         self.canvas.goal_selected.connect(self.map_goal)
+        self.map_saver = QProcess(self)
+        self.map_saver.finished.connect(self.on_map_saved)
         self.status = QLabel("Waiting for map and Nav2…")
         self.status.setStyleSheet("color:#c7d0dc;padding:6px")
         self.goal_x = 2.0; self.goal_y = -2.0
@@ -158,17 +200,23 @@ class ControlWindow(QMainWindow):
         stop.clicked.connect(self.cancel_and_stop)
         box.addWidget(drive_group)
         if self.exploration:
-            explore_stop = QPushButton("Stop autonomous exploration")
-            explore_stop.clicked.connect(self.stop_exploration)
-            box.addWidget(explore_stop)
+            self.mode_button = QPushButton("Switch to navigation mode")
+            self.mode_button.clicked.connect(self.toggle_mode)
+            box.addWidget(self.mode_button)
+        export = QPushButton("Export map (PNG + YAML)")
+        export.clicked.connect(self.export_map)
+        box.addWidget(export)
         goal_group = QGroupBox("Navigation goal (map frame)"); goal_grid = QGridLayout(goal_group)
         self.xbox = self.spin(-20, 20, self.goal_x); self.ybox = self.spin(-20, 20, self.goal_y)
         self.yawbox = self.spin(-180, 180, 0)
         for i, (name, widget) in enumerate((("X (m)", self.xbox), ("Y (m)", self.ybox), ("Heading °", self.yawbox))):
             goal_grid.addWidget(QLabel(name), i, 0); goal_grid.addWidget(widget, i, 1)
         send = QPushButton("Navigate to goal"); send.clicked.connect(self.send_goal)
-        goal_grid.addWidget(send, 3, 0, 1, 2); box.addWidget(goal_group)
-        self.pose_label = QLabel("Robot pose: waiting for AMCL"); box.addWidget(self.pose_label)
+        goal_grid.addWidget(send, 3, 0, 1, 2)
+        self.goal_group = goal_group
+        goal_group.setEnabled(not self.exploration)
+        box.addWidget(goal_group)
+        self.pose_label = QLabel("Robot pose: waiting for localization"); box.addWidget(self.pose_label)
         box.addStretch(1)
         return panel
 
@@ -196,6 +244,61 @@ class ControlWindow(QMainWindow):
         future = client.call_async(Trigger.Request())
         future.add_done_callback(self.on_exploration_stopped)
 
+    def toggle_mode(self):
+        if self.mode == "exploration":
+            self.mode = "navigation"
+            self.canvas.navigation_enabled = True
+            self.goal_group.setEnabled(True)
+            self.mode_button.setText("Resume exploration")
+            self.stop_exploration()
+            self.status.setText("Switching to navigation mode; explorer is stopping")
+            self.canvas.update()
+            return
+        self.action.async_cancel_all_goals()
+        client = self.node.create_client(Trigger, "/explorer/resume")
+        if not client.service_is_ready():
+            self.status.setText("Explorer is not ready to resume; try again shortly")
+            return
+        future = client.call_async(Trigger.Request())
+        future.add_done_callback(self.on_exploration_resumed)
+
+    def on_exploration_resumed(self, future):
+        try:
+            response = future.result()
+            if not response.success:
+                self.status.setText(response.message or "Could not resume exploration")
+                return
+            self.mode = "exploration"
+            self.canvas.navigation_enabled = False
+            self.goal_group.setEnabled(False)
+            self.mode_button.setText("Switch to navigation mode")
+            self.canvas.update()
+            self.status.setText(response.message)
+        except Exception as exc:
+            self.status.setText(f"Could not resume exploration: {exc}")
+
+    def export_map(self):
+        if self.canvas.grid is None:
+            self.status.setText("No map received yet; wait for /map before exporting")
+            return
+        filename, _ = QFileDialog.getSaveFileName(self, "Export map", "map.png", "PNG map (*.png);;YAML map (*.yaml)")
+        if not filename:
+            return
+        base = filename[:-5] if filename.lower().endswith(".yaml") else filename[:-4] if filename.lower().endswith(".png") else filename
+        self.map_saver.setProgram("ros2")
+        self.map_saver.setArguments(["run", "nav2_map_server", "map_saver_cli", "-t", "/map", "-f", base, "--fmt", "png", "--ros-args", "-p", "use_sim_time:=true"])
+        self.map_saver.start()
+        self.status.setText(f"Exporting {base}.png and {base}.yaml…")
+
+    def on_map_saved(self, exit_code, _exit_status):
+        output = bytes(self.map_saver.readAllStandardOutput()).decode(errors="replace")
+        errors = bytes(self.map_saver.readAllStandardError()).decode(errors="replace")
+        if exit_code == 0:
+            self.status.setText("Map exported as PNG image and YAML metadata")
+        else:
+            detail = (errors or output).strip().splitlines()
+            self.status.setText(f"Map export failed: {detail[-1] if detail else 'map_saver_cli exited with an error'}")
+
     def on_exploration_stopped(self, future):
         try:
             self.status.setText(future.result().message)
@@ -210,9 +313,12 @@ class ControlWindow(QMainWindow):
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
         self.canvas.set_robot(p.x, p.y, yaw); self.pose_label.setText(f"Robot pose: x {p.x:.2f} m, y {p.y:.2f} m, yaw {math.degrees(yaw):.1f}°")
 
-    def map_goal(self, x, y):
-        self.xbox.setValue(x); self.ybox.setValue(y); self.goal_x, self.goal_y = x, y
-        self.status.setText(f"Goal selected ({x:.2f}, {y:.2f}); choose heading and send")
+    def map_goal(self, x, y, yaw):
+        self.xbox.setValue(x); self.ybox.setValue(y); self.yawbox.setValue(math.degrees(yaw))
+        self.goal_x, self.goal_y = x, y
+        self.canvas.goal_yaw = yaw
+        self.status.setText(f"Goal pose selected ({x:.2f}, {y:.2f}, {math.degrees(yaw):.0f}°); sending to Nav2")
+        self.send_goal()
 
     def send_goal(self):
         if not self.action.wait_for_server(timeout_sec=.15):
