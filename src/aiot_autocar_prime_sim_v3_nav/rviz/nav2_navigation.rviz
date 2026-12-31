@@ -1,6 +1,8 @@
 Panels:
   - Class: rviz_common/Displays
     Name: Displays
+  - Class: aiot_autocar_rviz_panel/ControlPanel
+    Name: AutoCar Controls
 Visualization Manager:
   Class: ""
   Displays:
