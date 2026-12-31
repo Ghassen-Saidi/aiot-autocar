@@ -65,7 +65,7 @@ This command starts Gazebo Fortress, Nav2, and the desktop app; it does not star
 
 ### Autonomous bounded exploration
 
-The desktop app includes an autonomous exploration setup mode. It lets you select a circular or rectangular region, set its size and position, then place the robot start point inside the region. The app starts Gazebo Fortress, online SLAM Toolbox, Nav2's navigation stack, and the frontier explorer together. This mode uses SLAM for localization and does not start AMCL.
+The desktop app includes an autonomous exploration setup mode. It lets you select a circular or rectangular region, set its size and position, then place the robot start point inside the region. The app starts Gazebo Fortress, online SLAM Toolbox, Nav2's navigation stack, and the frontier explorer together. This mode uses SLAM for localization and does not start AMCL. Gazebo's separate GUI is off by default to reduce CPU load; the desktop map stays open, and you can enable the Gazebo window in the setup screen.
 
 Build and start the setup window:
 
