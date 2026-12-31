@@ -7,6 +7,8 @@ from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import OccupancyGrid
 from rclpy.action import ActionClient
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
+from rclpy.time import Time
+from tf2_ros import Buffer, TransformException, TransformListener
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import (
@@ -70,12 +72,17 @@ class MapCanvas(QWidget):
         if self.robot:
             x, y, yaw = self.robot
             p = screen(x, y)
-            size = max(7, min(15, scale * 4))
-            points = [QPointF(size, 0), QPointF(-size * .7, size * .65),
-                      QPointF(-size * .7, -size * .65)]
+            size = max(13, min(22, scale * 12))
+            # Add a halo so the robot remains easy to find on both light and
+            # dark map cells, then draw an arrow whose tip shows its heading.
+            painter.setBrush(QColor(20, 28, 36, 210))
+            painter.setPen(QPen(QColor("#f8fafc"), 2))
+            painter.drawEllipse(p, size + 4, size + 4)
+            points = [QPointF(size, 0), QPointF(-size * .75, size * .68),
+                      QPointF(-size * .75, -size * .68)]
             rotated = QPolygonF([QPointF(p.x() + a.x() * math.cos(yaw) - a.y() * math.sin(yaw),
                                          p.y() - (a.x() * math.sin(yaw) + a.y() * math.cos(yaw))) for a in points])
-            painter.setBrush(QColor("#32d583")); painter.setPen(QPen(Qt.black, 2)); painter.drawPolygon(rotated)
+            painter.setBrush(QColor("#00d6ff")); painter.setPen(QPen(QColor("#10212b"), 2)); painter.drawPolygon(rotated)
         if self.goal:
             p = screen(*self.goal)
             painter.setPen(QPen(QColor("#ffb020"), 3)); painter.drawEllipse(p, 7, 7)
@@ -115,6 +122,8 @@ class ControlWindow(QMainWindow):
         node.create_subscription(OccupancyGrid, "/map", self.on_map, qos)
         node.create_subscription(__import__("geometry_msgs.msg", fromlist=["PoseWithCovarianceStamped"]).PoseWithCovarianceStamped,
                                  "/amcl_pose", self.on_pose, 10)
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, node, spin_thread=False)
         self.canvas = MapCanvas()
         self.canvas.goal_selected.connect(self.map_goal)
         self.status = QLabel("Waiting for map and Nav2…")
@@ -195,6 +204,18 @@ class ControlWindow(QMainWindow):
 
     def spin_ros(self):
         rclpy.spin_once(self.node, timeout_sec=0)
+        try:
+            transform = self.tf_buffer.lookup_transform("map", "base_footprint", Time())
+            t = transform.transform.translation
+            q = transform.transform.rotation
+            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            current = self.canvas.robot
+            if current is None or math.hypot(t.x - current[0], t.y - current[1]) > 0.005 or abs(yaw - current[2]) > 0.01:
+                self.canvas.set_robot(t.x, t.y, yaw)
+        except TransformException:
+            # AMCL's map-to-robot transform may not exist until localization
+            # has received its first scan. Keep any AMCL pose already received.
+            pass
 
     def closeEvent(self, event):
         self.timer.stop(); self.drive_timer.stop()
