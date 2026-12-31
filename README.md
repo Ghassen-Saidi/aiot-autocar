@@ -51,6 +51,18 @@ bash scripts/simulation_diagnostics/test_fortress_humble.sh session nav map:="$P
 
 In RViz, set Fixed Frame to `map` if needed, then use **2D Goal Pose** to send a goal. Press Ctrl+C once in the launch terminal to stop the session. Only run one simulator session at a time.
 
+## Control interfaces
+
+The navigation RViz configuration includes the **AutoCar Controls** panel. It provides hold-to-drive forward/reverse/turn buttons, a stop-and-cancel control, and numeric Nav2 goal fields. The existing RViz map and 2D Goal tool remain available.
+
+For a separate desktop map interface, start the simulation in one terminal, then in another sourced terminal run:
+
+```bash
+ros2 run aiot_autocar_desktop control
+```
+
+The desktop app displays `/map` and AMCL pose, accepts a goal by clicking the map or entering coordinates, and provides manual drive buttons. Manual drive requests cancel an active Nav2 goal. Both interfaces publish manual Twist commands through the existing `/cmd_vel` relay.
+
 ## Run SLAM mapping
 
 ```bash
