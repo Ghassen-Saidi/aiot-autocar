@@ -161,6 +161,8 @@ class ControlWindow(QMainWindow):
         self.resize(1040, 690)
         self.publisher = node.create_publisher(Twist, "/cmd_vel", 10)
         self.action = ActionClient(node, NavigateToPose, "/navigate_to_pose")
+        self.goal_handle = None
+        self.cancel_pending_goal = False
         qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                          durability=DurabilityPolicy.TRANSIENT_LOCAL)
         node.create_subscription(OccupancyGrid, "/map", self.on_map, qos)
@@ -226,7 +228,7 @@ class ControlWindow(QMainWindow):
 
     def set_drive(self, linear, angular):
         if linear != 0 or angular != 0:
-            self.action.async_cancel_all_goals()
+            self.cancel_active_goal()
         self.linear, self.angular = linear, angular; self.publish_drive()
 
     def publish_drive(self):
@@ -234,7 +236,7 @@ class ControlWindow(QMainWindow):
         self.publisher.publish(msg)
 
     def cancel_and_stop(self):
-        self.set_drive(0, 0); self.action.async_cancel_all_goals(); self.status.setText("Stop sent; cancel requested")
+        self.set_drive(0, 0); self.cancel_active_goal(); self.status.setText("Stop sent; cancel requested")
 
     def stop_exploration(self):
         client = self.node.create_client(Trigger, "/explorer/stop")
@@ -254,7 +256,7 @@ class ControlWindow(QMainWindow):
             self.status.setText("Switching to navigation mode; explorer is stopping")
             self.canvas.update()
             return
-        self.action.async_cancel_all_goals()
+        self.cancel_active_goal()
         client = self.node.create_client(Trigger, "/explorer/resume")
         if not client.service_is_ready():
             self.status.setText("Explorer is not ready to resume; try again shortly")
@@ -330,8 +332,34 @@ class ControlWindow(QMainWindow):
         goal.pose.pose.position.x = self.xbox.value(); goal.pose.pose.position.y = self.ybox.value()
         half = math.radians(self.yawbox.value()) / 2
         goal.pose.pose.orientation.z = math.sin(half); goal.pose.pose.orientation.w = math.cos(half)
-        self.action.send_goal_async(goal)
+        self.cancel_pending_goal = False
+        self.action.send_goal_async(goal).add_done_callback(self.on_goal_response)
         self.status.setText("Navigation goal sent")
+
+    def cancel_active_goal(self):
+        if self.goal_handle is not None:
+            self.goal_handle.cancel_goal_async()
+            self.goal_handle = None
+        else:
+            self.cancel_pending_goal = True
+
+    def on_goal_response(self, future):
+        try:
+            handle = future.result()
+        except Exception as exc:
+            self.status.setText(f"Could not send navigation goal: {exc}")
+            return
+        if not handle.accepted:
+            self.status.setText("Nav2 rejected the navigation goal")
+            return
+        self.goal_handle = handle
+        if self.cancel_pending_goal:
+            self.cancel_active_goal()
+            return
+        handle.get_result_async().add_done_callback(self.on_goal_result)
+
+    def on_goal_result(self, _future):
+        self.goal_handle = None
 
     def spin_ros(self):
         rclpy.spin_once(self.node, timeout_sec=0)
