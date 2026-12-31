@@ -2,6 +2,8 @@
 
 ROS 2 Humble simulation workspace for the AIoT AutoCar Prime engineering model, using Gazebo Fortress. The selected project snapshot is `codex/to-be-continued` at `a5370dc263273894576b4137005d82d4dd853873`.
 
+**Simulator naming:** this project runs **Ignition Gazebo Fortress 6**. “Ignition Gazebo” is the simulator name/CLI family (`ign gazebo`); **Fortress** is the specific release. They are not two different simulator choices here. The mapping and navigation packages both target this same Fortress installation.
+
 ## Packages
 
 | Package | Purpose |
