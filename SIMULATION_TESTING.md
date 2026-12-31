@@ -21,6 +21,8 @@ Humble + Fortress is the recommended combination. Humble + Harmonic is possible,
 
 ## Fortress install and run
 
+This workspace uses Ignition Gazebo Fortress 6. In this release the command is `ign gazebo`; the version check should report major version 6. “Ignition Gazebo” and “Fortress” describe the simulator family and its release, respectively. Both mapping and navigation use this same simulator stack.
+
 Identify the installed simulator before choosing this branch:
 
 \`\`\`bash
