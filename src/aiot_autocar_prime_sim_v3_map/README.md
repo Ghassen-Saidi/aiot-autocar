@@ -23,6 +23,8 @@ The model is an engineering approximation, not an official Hanback CAD model. Se
 
 This is the Gazebo Fortress variant. It uses Gazebo Sim plugins, the ROS-Gazebo bridge, and gz_ros2_control.
 
+The simulator is **Ignition Gazebo Fortress 6** (launched with `ign gazebo`). Fortress is the release used by this package; it is not a separate alternative to Ignition Gazebo. The navigation package uses the same simulator release.
+
 ## Install dependencies
 
 ```bash
