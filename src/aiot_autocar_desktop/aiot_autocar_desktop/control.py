@@ -248,7 +248,7 @@ class ControlWindow(QMainWindow):
         if self.mode == "exploration":
             self.mode = "navigation"
             self.canvas.navigation_enabled = True
-            self.goal_group.setEnabled(True)
+            self.goal_group.setEnabled(False)
             self.mode_button.setText("Resume exploration")
             self.stop_exploration()
             self.status.setText("Switching to navigation mode; explorer is stopping")
@@ -302,6 +302,8 @@ class ControlWindow(QMainWindow):
     def on_exploration_stopped(self, future):
         try:
             self.status.setText(future.result().message)
+            if self.mode == "navigation":
+                self.goal_group.setEnabled(True)
         except Exception as exc:
             self.status.setText(f"Could not stop exploration: {exc}")
 
