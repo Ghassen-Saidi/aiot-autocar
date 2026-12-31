@@ -43,6 +43,7 @@ class FrontierExplorer(Node):
         self.grid = None
         self.grid_values = None
         self.active = False
+        self.nav_goal_handle = None
         self.stopped = False
         self.busy_planning = False
         self.current_goal_key = None
@@ -69,8 +70,8 @@ class FrontierExplorer(Node):
 
     def stop_exploration(self, _request, response):
         self.stopped = True
-        if self.active:
-            self.nav_client.cancel_all_goals_async()
+        if self.nav_goal_handle is not None:
+            self.nav_goal_handle.cancel_goal_async()
         response.success = True
         response.message = 'Exploration stopped; simulation remains active.'
         self.get_logger().info(response.message)
@@ -112,8 +113,8 @@ class FrontierExplorer(Node):
         if not self.inside_region(pose[0], pose[1], self.margin):
             self.get_logger().error('Robot is outside the configured region; stopping exploration.')
             self.stopped = True
-            if self.active:
-                self.nav_client.cancel_all_goals_async()
+            if self.nav_goal_handle is not None:
+                self.nav_goal_handle.cancel_goal_async()
             return
         if self.active or self.busy_planning:
             return
@@ -288,10 +289,12 @@ class FrontierExplorer(Node):
             self.active = False
             self.blacklist[self.current_goal_key] = time.monotonic() + 10.0
             return
+        self.nav_goal_handle = handle
         handle.get_result_async().add_done_callback(self.on_nav_result)
 
     def on_nav_result(self, future):
         self.active = False
+        self.nav_goal_handle = None
         if self.current_goal_key is not None:
             self.blacklist[self.current_goal_key] = time.monotonic() + 4.0
         try:
