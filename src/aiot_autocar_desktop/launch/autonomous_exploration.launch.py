@@ -64,6 +64,8 @@ def generate_launch_description():
     explorer = Node(
         package='aiot_autocar_desktop', executable='frontier_explorer',
         name='frontier_explorer', output='screen',
+        respawn=True,
+        respawn_delay=3.0,
         parameters=[{
             'use_sim_time': True,
             'region_shape': shape,
