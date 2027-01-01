@@ -7,6 +7,12 @@ install(DIRECTORY urdf config launch worlds rviz behavior_trees
   DESTINATION share/${PROJECT_NAME}
 )
 
+# The standalone desktop launch uses this map by default. Keep the YAML and
+# its relative PGM image together in the package share directory.
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../../maps/
+  DESTINATION share/${PROJECT_NAME}/maps
+)
+
 install(
   PROGRAMS
     scripts/arrow_key_teleop

@@ -384,13 +384,13 @@ ros2 launch aiot_autocar_prime_sim_v3_nav nav2.launch.py \
   map:=$HOME/maps/prime_map.yaml
 ```
 
-The launch starts the Nav2 map server and AMCL for localization, then the planner, controller, costmaps, behavior tree navigator and velocity smoother. It also relays the smoothed `/cmd_vel` Twist to:
+The launch starts the Nav2 map server and AMCL for localization, then the planner, controller, costmaps, behavior tree navigator and velocity smoother. The Ackermann relay consumes Nav2's `/cmd_vel` plus the desktop app's separate `/manual_cmd_vel` stream and publishes to:
 
 ```text
 /ackermann_steering_controller/reference
 ```
 
-The relay is required because the robot's existing Ackermann controller does not subscribe to Nav2's default command topic directly.
+The relay is required because the robot's existing Ackermann controller does not subscribe to Nav2's default command topic directly. Manual commands take priority for 0.3 seconds after the last manual message; otherwise the relay follows Nav2. Both streams time out to zero, so an idle desktop window cannot overwrite navigation commands.
 
 ### 4. Send a navigation goal
 

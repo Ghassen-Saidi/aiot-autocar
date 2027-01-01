@@ -1,0 +1,7 @@
+<library path="aiot_autocar_rviz_panel">
+  <class name="aiot_autocar_rviz_panel/ControlPanel"
+         type="aiot_autocar_rviz_panel::ControlPanel"
+         base_class_type="rviz_common::Panel">
+    <description>Manual drive and NavigateToPose controls for AIoT AutoCar.</description>
+  </class>
+</library>

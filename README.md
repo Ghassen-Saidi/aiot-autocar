@@ -51,6 +51,35 @@ bash scripts/simulation_diagnostics/test_fortress_humble.sh session nav map:="$P
 
 In RViz, set Fixed Frame to `map` if needed, then use **2D Goal Pose** to send a goal. Press Ctrl+C once in the launch terminal to stop the session. Only run one simulator session at a time.
 
+## Control interfaces
+
+The navigation RViz configuration includes the **AutoCar Controls** panel. It provides hold-to-drive forward/reverse/turn buttons, a stop-and-cancel control, and numeric Nav2 goal fields. The existing RViz map and 2D Goal tool remain available.
+
+To start Gazebo, Nav2, and the separate desktop map interface together without opening RViz, run:
+
+```bash
+ros2 launch aiot_autocar_desktop desktop_navigation.launch.py
+```
+
+This command starts Gazebo Fortress, Nav2, and the desktop app; it does not start RViz. The app displays `/map` and robot pose, accepts navigation goals by click-dragging on the map (position and heading), or by entering coordinates, and provides manual drive buttons. The **Export map (PNG + YAML)** button saves the current map image and its YAML metadata through Nav2 map saver. Manual drive requests cancel an active Nav2 goal and use `/manual_cmd_vel`; the Ackermann relay gives manual input priority while a drive button is held, then returns to Nav2 commands. Idle desktop controls no longer publish zeros over Nav2's `/cmd_vel`. To run only the app against an already running simulation, use `ros2 run aiot_autocar_desktop control`.
+
+### Autonomous bounded exploration
+
+The desktop app includes an autonomous exploration setup mode. It lets you select a circular or rectangular region, set its size and position, then place the robot start point inside the region. The app starts Gazebo Fortress, online SLAM Toolbox, Nav2's navigation stack, and the frontier explorer together. This mode uses SLAM for localization and does not start AMCL. Gazebo's separate GUI is off by default to reduce CPU load; the desktop map stays open, and you can enable the Gazebo window in the setup screen.
+
+Build and start the setup window:
+
+```bash
+source /opt/ros/humble/setup.bash
+colcon build --symlink-install --packages-up-to aiot_autocar_desktop
+source install/setup.bash
+ros2 run aiot_autocar_desktop explore
+```
+
+In the setup window, choose **Circle** or **Rectangle**, enter the geometric dimensions, choose the region center, and click inside the blue region to place the robot. Click **Start autonomous exploration**. The explorer selects reachable frontiers from the live SLAM map, asks Nav2 to plan to each frontier, and skips a goal when the planned path crosses outside the selected boundary. Use **Switch to navigation mode** to pause frontier exploration and enable map click-drag goals; click-drag from the goal position toward the desired robot heading, as with RViz’s 2D Goal Pose tool. The selected pose is sent to Nav2. Choose **Resume exploration** to return to frontier exploration. The **Export map (PNG + YAML)** button exports the live SLAM map at any time. Closing the desktop app stops the simulation it started.
+
+The explorer uses Nav2's obstacle and footprint costmaps; simulator validation is still needed before relying on the region boundary behavior in a live run.
+
 ## Run SLAM mapping
 
 ```bash
