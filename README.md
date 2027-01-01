@@ -61,7 +61,7 @@ To start Gazebo, Nav2, and the separate desktop map interface together without o
 ros2 launch aiot_autocar_desktop desktop_navigation.launch.py
 ```
 
-This command starts Gazebo Fortress, Nav2, and the desktop app; it does not start RViz. The app displays `/map` and robot pose, accepts navigation goals by click-dragging on the map (position and heading), or by entering coordinates, and provides manual drive buttons. The **Export map (PNG + YAML)** button saves the current map image and its YAML metadata through Nav2 map saver. Manual drive requests cancel an active Nav2 goal. Both interfaces publish manual Twist commands through the existing `/cmd_vel` relay. To run only the app against an already running simulation, use `ros2 run aiot_autocar_desktop control`.
+This command starts Gazebo Fortress, Nav2, and the desktop app; it does not start RViz. The app displays `/map` and robot pose, accepts navigation goals by click-dragging on the map (position and heading), or by entering coordinates, and provides manual drive buttons. The **Export map (PNG + YAML)** button saves the current map image and its YAML metadata through Nav2 map saver. Manual drive requests cancel an active Nav2 goal and use `/manual_cmd_vel`; the Ackermann relay gives manual input priority while a drive button is held, then returns to Nav2 commands. Idle desktop controls no longer publish zeros over Nav2's `/cmd_vel`. To run only the app against an already running simulation, use `ros2 run aiot_autocar_desktop control`.
 
 ### Autonomous bounded exploration
 
