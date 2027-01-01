@@ -159,7 +159,7 @@ class ControlWindow(QMainWindow):
         self.mode = "exploration" if exploration else "navigation"
         self.setWindowTitle("AIoT AutoCar | Map & Navigation")
         self.resize(1040, 690)
-        self.publisher = node.create_publisher(Twist, "/cmd_vel", 10)
+        self.publisher = node.create_publisher(Twist, "/manual_cmd_vel", 10)
         self.action = ActionClient(node, NavigateToPose, "/navigate_to_pose")
         self.goal_handle = None
         self.cancel_pending_goal = False
@@ -186,7 +186,7 @@ class ControlWindow(QMainWindow):
         self.setCentralWidget(root)
         self.setStyleSheet("QMainWindow,QWidget{background:#17202a;color:#e8edf4} QPushButton{background:#293747;border:1px solid #405267;border-radius:7px;padding:9px} QPushButton:hover{background:#35495e} QDoubleSpinBox{background:#25313d;padding:5px}")
         self.timer = QTimer(self); self.timer.timeout.connect(self.spin_ros); self.timer.start(15)
-        self.drive_timer = QTimer(self); self.drive_timer.timeout.connect(self.publish_drive); self.drive_timer.start(100)
+        self.drive_timer = QTimer(self); self.drive_timer.timeout.connect(self.publish_drive); self.drive_timer.setInterval(100)
         self.linear = 0.0; self.angular = 0.0
 
     def build_controls(self):
@@ -229,7 +229,14 @@ class ControlWindow(QMainWindow):
     def set_drive(self, linear, angular):
         if linear != 0 or angular != 0:
             self.cancel_active_goal()
-        self.linear, self.angular = linear, angular; self.publish_drive()
+            self.linear, self.angular = linear, angular
+            if not self.drive_timer.isActive():
+                self.drive_timer.start()
+            self.publish_drive()
+        elif self.drive_timer.isActive():
+            self.linear, self.angular = 0, 0
+            self.publish_drive()
+            self.drive_timer.stop()
 
     def publish_drive(self):
         msg = Twist(); msg.linear.x = self.linear * .22; msg.angular.z = self.angular * .45
